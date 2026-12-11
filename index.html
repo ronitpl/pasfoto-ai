@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Studio Pas Foto AI Pro</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #f0f2f5; color: #222; margin: 0; padding: 16px; }
+    .container { max-width: 1150px; margin: auto; display: grid; grid-template-columns: 380px 1fr; gap: 18px; }
+    @media (max-width: 850px) { .container { grid-template-columns: 1fr; } }
+    .panel { background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h3 { margin: 14px 0 8px; font-size: 15px; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+    h3:first-child { margin-top: 0; }
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #444; }
+    input[type="file"], select, input[type="number"], button { width: 100%; padding: 7px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+    input[type="range"] { width: 100%; cursor: pointer; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    button { background: #0066cc; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 5px; }
+    button:hover:not(:disabled) { background: #0052a3; }
+    button:disabled { background: #aaa; cursor: not-allowed; }
+    .btn-print { background: #d97706; font-size: 14px; padding: 10px; }
+    .btn-success { background: #198754; }
+    .btn-dark { background: #343a40; }
+    .btn-reset { background: #6c757d; padding: 5px 8px; font-size: 12px; margin-top: 0; }
+    #status { font-size: 12px; color: #0066cc; background: #eef6ff; padding: 8px 10px; border-radius: 6px; margin: 8px 0; min-height: 34px; }
+    .preview-grid { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 650px) { .preview-grid { grid-template-columns: 1fr; } }
+    .canvas-box { text-align: center; background: #e9ecef; padding: 14px; border-radius: 8px; }
+    .canvas-box span { display: block; font-size: 12px; font-weight: 600; margin-bottom: 8px; color: #555; }
+    canvas { max-width: 100%; height: auto; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    #cropCanvas { cursor: grab; }
+    .hint { font-size: 11px; color: #666; margin-top: 6px; }
+    .mix-box { background: #f8f9fa; border: 1px solid #e2e6ea; padding: 10px; border-radius: 6px; margin-bottom: 10px; }
+    #printArea { display: none; }
+    @media print {
+      @page { margin: 0; }
+      body { margin: 0; padding: 0; background: #fff; }
+      .container { display: none !important; }
+      #printArea { display: block !important; width: 100%; }
+      #printImage { width: 100%; height: auto; display: block; }
+    }
+  </style>
+  <style id="dynamicPageStyle">@page { size: 102mm 152mm; margin: 0; }</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="panel">
+    <h3>1. Foto & Penghapus Background AI</h3>
+    <div class="form-group"><input type="file" id="uploadInput" accept="image/*"></div>
+    <button id="processBtn">Hapus Background (AI)</button>
+    <div id="status">Menyiapkan sistem...</div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>Warna Latar</label>
+        <select id="bgColor">
+          <option value="#db1514">Merah</option>
+          <option value="#0090ff">Biru</option>
+          <option value="#ffffff">Putih</option>
+          <option value="custom">Kustom...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Pratinjau Utama</label>
+        <select id="photoSize">
+          <option value="3x4" selected>3 x 4 cm</option>
+          <option value="4x6">4 x 6 cm</option>
+          <option value="2x3">2 x 3 cm</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group" id="customColorGroup" style="display:none;">
+      <label>Pilih Warna Latar Kustom</label>
+      <input type="color" id="customColor" value="#db1514" style="height:34px; padding:2px;">
+    </div>
+
+    <h3>2. Posisi, Cahaya, Warna & Ketajaman</h3>
+    <div class="form-group">
+      <label>Zoom Foto: <span id="zoomVal">100%</span></label>
+      <input type="range" id="zoomSlider" min="30" max="250" value="100" disabled>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group"><label>Kecerahan: <span id="brightVal">100%</span></label><input type="range" id="brightSlider" min="60" max="150" value="100" disabled></div>
+      <div class="form-group"><label>Kontras: <span id="contrastVal">100%</span></label><input type="range" id="contrastSlider" min="70" max="140" value="100" disabled></div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group"><label>Saturasi: <span id="satVal">100%</span></label><input type="range" id="satSlider" min="50" max="160" value="100" disabled></div>
+      <div class="form-group"><label>Ketajaman: <span id="sharpVal">0%</span></label><input type="range" id="sharpSlider" min="0" max="100" value="0" disabled></div>
+    </div>
+
+    <div class="row-2" style="align-items: center; margin-bottom: 10px;">
+      <label style="margin:0;"><input type="checkbox" id="showGuide" checked style="width:auto;"> Garis Bantu Kepala</label>
+      <button type="button" id="resetToneBtn" class="btn-reset" disabled>Reset Efek Wajah</button>
+    </div>
+
+    <h3>3. Kombinasi Ukuran & Cetak Langsung</h3>
+    <div class="form-group">
+      <label>Ukuran Kertas Cetak</label>
+      <select id="paperSize">
+        <option value="4R">4R (10.2 x 15.2 cm)</option>
+        <option value="A4">A4 (21.0 x 29.7 cm)</option>
+      </select>
+    </div>
+
+    <div class="mix-box">
+      <label style="margin-bottom:6px; color:#111;">Jumlah Cetak Campur (Multi-Ukuran):</label>
+      <div class="row-3">
+        <div><label>4 x 6 cm</label><input type="number" id="qty4x6" value="2" min="0" max="30"></div>
+        <div><label>3 x 4 cm</label><input type="number" id="qty3x4" value="4" min="0" max="40"></div>
+        <div><label>2 x 3 cm</label><input type="number" id="qty2x3" value="0" min="0" max="50"></div>
+      </div>
+      <div class="hint" id="fitStatus">Semua ukuran otomatis disusun rapi dalam 1 lembar.</div>
+    </div>
+
+    <button id="printDirectBtn" class="btn-print" disabled>🖨️ Cetak Langsung (Dialog Printer)</button>
+    <div class="row-2">
+      <button id="downloadSingleBtn" class="btn-success" disabled>Unduh 1 Foto</button>
+      <button id="downloadSheetBtn" class="btn-dark" disabled>Unduh Lembar</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Pratinjau Hasil & Layout Multi-Ukuran (300 DPI)</h3>
+    <div class="preview-grid">
+      <div class="canvas-box">
+        <span>Pas Foto Utama (Seret posisi wajah)</span>
+        <canvas id="cropCanvas"></canvas>
+        <div class="hint">Seret wajah agar sejajar dengan garis bantu oval.</div>
+      </div>
+      <div class="canvas-box">
+        <span id="sheetLabel">Layout Kertas 4R (Siap Cetak)</span>
+        <canvas id="sheetCanvas"></canvas>
+        <div class="hint">Otomatis tersusun dari ukuran terbesar ke terkecil.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"><img id="printImage" alt="Lembar Cetak"></div>
+<script type="module">
+  const statusText = document.getElementById("status");
+  const processBtn = document.getElementById("processBtn");
+  let removeBackgroundFn = null;
+
+  async function initAI() {
+    try {
+      statusText.textContent = "Menghubungkan ke server AI...";
+      const cdnUrl = ["https:/", "cdn.jsdelivr.net", "npm", "@imgly/background-removal@1.7.0", "+esm"].join("/");
+      const mod = await import(cdnUrl);
+      removeBackgroundFn = mod.removeBackground;
+      statusText.textContent = "Siap! Pilih foto lalu klik Hapus Background (AI).";
+    } catch (err) {
+      statusText.style.color = "#dc2626";
+      statusText.textContent = "Gagal memuat AI: " + err.message;
+    }
+  }
+  initAI();
+
+  const DPI_PER_CM = 118.11;
+  const PHOTO_SPECS = { "2x3": { w: 2.0, h: 3.0 }, "3x4": { w: 2.79, h: 3.81 }, "4x6": { w: 3.81, h: 5.59 } };
+  const PAPER_SPECS = { "4R": { w: 10.2, h: 15.2, cssSize: "102mm 152mm" }, "A4": { w: 21.0, h: 29.7, cssSize: "A4 portrait" } };
+
+  let transparentImg = null, relOffsetX = 0, relOffsetY = 0, relScale = 1;
+  let brightness = 100, contrast = 100, saturation = 100, sharpness = 0;
+  let isDragging = false, startX = 0, startY = 0;
+
+  const uploadInput = document.getElementById("uploadInput");
+  const bgColorSelect = document.getElementById("bgColor");
+  const customColorGroup = document.getElementById("customColorGroup");
+  const customColorInput = document.getElementById("customColor");
+  const photoSizeSelect = document.getElementById("photoSize");
+  const zoomSlider = document.getElementById("zoomSlider");
+  const zoomVal = document.getElementById("zoomVal");
+  const brightSlider = document.getElementById("brightSlider");
+  const brightVal = document.getElementById("brightVal");
+  const contrastSlider = document.getElementById("contrastSlider");
+  const contrastVal = document.getElementById("contrastVal");
+  const satSlider = document.getElementById("satSlider");
+  const satVal = document.getElementById("satVal");
+  const sharpSlider = document.getElementById("sharpSlider");
+  const sharpVal = document.getElementById("sharpVal");
+  const resetToneBtn = document.getElementById("resetToneBtn");
+  const showGuideCheck = document.getElementById("showGuide");
+  const paperSizeSelect = document.getElementById("paperSize");
+  const qty4x6Input = document.getElementById("qty4x6");
+  const qty3x4Input = document.getElementById("qty3x4");
+  const qty2x3Input = document.getElementById("qty2x3");
+  const fitStatus = document.getElementById("fitStatus");
+  const printDirectBtn = document.getElementById("printDirectBtn");
+  const downloadSingleBtn = document.getElementById("downloadSingleBtn");
+  const downloadSheetBtn = document.getElementById("downloadSheetBtn");
+  const sheetLabel = document.getElementById("sheetLabel");
+  const dynamicPageStyle = document.getElementById("dynamicPageStyle");
+  const printImage = document.getElementById("printImage");
+  const cropCanvas = document.getElementById("cropCanvas");
+  const cropCtx = cropCanvas.getContext("2d");
+  const sheetCanvas = document.getElementById("sheetCanvas");
+  const sheetCtx = sheetCanvas.getContext("2d");
+
+  bgColorSelect.addEventListener("change", () => { customColorGroup.style.display = bgColorSelect.value === "custom" ? "block" : "none"; renderAll(); });
+  customColorInput.addEventListener("input", renderAll);
+  photoSizeSelect.addEventListener("change", renderAll);
+  showGuideCheck.addEventListener("change", renderAll);
+  paperSizeSelect.addEventListener("change", () => { dynamicPageStyle.textContent = `@page { size: ${PAPER_SPECS.cssSize}; margin: 0; }`; renderSheet(); });
+  qty4x6Input.addEventListener("input", renderSheet);
+  qty3x4Input.addEventListener("input", renderSheet);
+  qty2x3Input.addEventListener("input", renderSheet);
+
+  zoomSlider.addEventListener("input", () => { relScale = zoomSlider.value / 100; zoomVal.textContent = zoomSlider.value + "%"; renderAll(); });
+  brightSlider.addEventListener("input", () => { brightness = brightSlider.value; brightVal.textContent = brightness + "%"; renderAll(); });
+  contrastSlider.addEventListener("input", () => { contrast = contrastSlider.value; contrastVal.textContent = contrast + "%"; renderAll(); });
+  satSlider.addEventListener("input", () => { saturation = satSlider.value; satVal.textContent = saturation + "%"; renderAll(); });
+  sharpSlider.addEventListener("input", () => { sharpness = parseInt(sharpSlider.value, 10); sharpVal.textContent = sharpness + "%"; renderAll(); });
+
+  resetToneBtn.addEventListener("click", () => {
+    brightness = 100; contrast = 100; saturation = 100; sharpness = 0;
+    brightSlider.value = 100; contrastSlider.value = 100; satSlider.value = 100; sharpSlider.value = 0;
+    brightVal.textContent = "100%"; contrastVal.textContent = "100%"; satVal.textContent = "100%"; sharpVal.textContent = "0%";
+    renderAll();
+  });
+
+  cropCanvas.addEventListener("mousedown", (e) => { if (transparentImg) { isDragging = true; startX = e.clientX; startY = e.clientY; } });
+  window.addEventListener("mousemove", (e) => {
+    if (!isDragging) return;
+    const rect = cropCanvas.getBoundingClientRect();
+    relOffsetX += (e.clientX - startX) / rect.width;
+    relOffsetY += (e.clientY - startY) / rect.height;
+    startX = e.clientX; startY = e.clientY;
+    renderAll();
+  });
+  window.addEventListener("mouseup", () => { isDragging = false; });
+
+  processBtn.addEventListener("click", async () => {
+    if (!removeBackgroundFn) { alert("Library AI belum siap. Tunggu sebentar atau periksa internet."); return; }
+    const file = uploadInput.files.item(0);
+    if (!file) { alert("Pilih file foto terlebih dahulu!"); return; }
+
+    processBtn.disabled = true;
+    statusText.style.color = "#0066cc";
+    statusText.textContent = "Mengunduh model AI & memproses foto... (±10-20 detik)";
+
+    try {
+      const blob = await removeBackgroundFn(file, {
+        progress: (key, current, total) => { if (total > 0) statusText.textContent = `Memproses AI: ${Math.round((current / total) * 100)}%`; }
+      });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        transparentImg = img;
+        zoomSlider.disabled = brightSlider.disabled = contrastSlider.disabled = satSlider.disabled = sharpSlider.disabled = resetToneBtn.disabled = false;
+        printDirectBtn.disabled = downloadSingleBtn.disabled = downloadSheetBtn.disabled = false;
+        relScale = 1; zoomSlider.value = 100; zoomVal.textContent = "100%"; relOffsetX = 0; relOffsetY = 0;
+        renderAll();
+        statusText.textContent = "Selesai! Atur posisi wajah, jumlah ukuran, lalu cetak.";
+        processBtn.disabled = false;
+      };
+      img.src = url;
+    } catch (err) {
+      statusText.style.color = "#dc2626";
+      statusText.textContent = "Gagal memproses: " + err.message;
+      processBtn.disabled = false;
+    }
+  });
+  function applySharpen(ctx, w, h, amount) {
+    if (amount <= 0) return;
+    const s = (amount / 100) * 0.8;
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const src = imgData.data;
+    const out = ctx.createImageData(w, h);
+    const dst = out.data;
+    const cw = 1 + 4 * s, sw = -s;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const val = src.at(i + c) * cw + (src.at(i - w * 4 + c) + src.at(i + w * 4 + c) + src.at(i - 4 + c) + src.at(i + 4 + c)) * sw;
+          dst[i + c] = Math.min(255, Math.max(0, val));
+        }
+        dst[i + 3] = src.at(i + 3);
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+  }
+
+  function createSizedPhotoCanvas(sizeKey) {
+    const spec = PHOTO_SPECS[sizeKey];
+    const targetW = Math.round(spec.w * DPI_PER_CM);
+    const targetH = Math.round(spec.h * DPI_PER_CM);
+    const c = document.createElement("canvas");
+    c.width = targetW; c.height = targetH;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = bgColorSelect.value === "custom" ? customColorInput.value : bgColorSelect.value;
+    ctx.fillRect(0, 0, targetW, targetH);
+
+    if (transparentImg) {
+      const sub = document.createElement("canvas");
+      sub.width = targetW; sub.height = targetH;
+      const sCtx = sub.getContext("2d");
+      const fitScale = Math.max(targetW / transparentImg.width, targetH / transparentImg.height);
+      const finalScale = fitScale * relScale;
+      const drawW = transparentImg.width * finalScale;
+      const drawH = transparentImg.height * finalScale;
+      sCtx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
+      sCtx.drawImage(transparentImg, (targetW - drawW) / 2 + (relOffsetX * targetW), (targetH - drawH) / 2 + (relOffsetY * targetH), drawW, drawH);
+      if (sharpness > 0) { sCtx.filter = "none"; applySharpen(sCtx, targetW, targetH, sharpness); }
+      ctx.drawImage(sub, 0, 0);
+    }
+    return c;
+  }
+
+  function renderAll() { renderSinglePreview(); renderSheet(); }
+
+  function renderSinglePreview() {
+    const clean = createSizedPhotoCanvas(photoSizeSelect.value);
+    cropCanvas.width = clean.width; cropCanvas.height = clean.height;
+    cropCtx.drawImage(clean, 0, 0);
+    if (showGuideCheck.checked) {
+      const w = cropCanvas.width, h = cropCanvas.height;
+      cropCtx.save();
+      cropCtx.strokeStyle = "rgba(255,255,255,0.85)";
+      cropCtx.setLineDash(new Array(6, 4));
+      cropCtx.lineWidth = 2;
+      cropCtx.beginPath();
+      cropCtx.moveTo(w / 2, 0); cropCtx.lineTo(w / 2, h);
+      cropCtx.moveTo(0, h * 0.12); cropCtx.lineTo(w, h * 0.12);
+      cropCtx.moveTo(0, h * 0.42); cropCtx.lineTo(w, h * 0.42);
+      cropCtx.stroke();
+      cropCtx.beginPath();
+      cropCtx.ellipse(w / 2, h * 0.40, w * 0.26, h * 0.25, 0, 0, Math.PI * 2);
+      cropCtx.stroke();
+      cropCtx.restore();
+    }
+  }
+
+  function renderSheet() {
+    const paper = PAPER_SPECS[paperSizeSelect.value];
+    const sheetW = Math.round(paper.w * DPI_PER_CM);
+    const sheetH = Math.round(paper.h * DPI_PER_CM);
+    sheetCanvas.width = sheetW; sheetCanvas.height = sheetH;
+    sheetLabel.textContent = `Layout Kertas ${paperSizeSelect.value} (${paper.w} x ${paper.h} cm)`;
+    sheetCtx.fillStyle = "#ffffff";
+    sheetCtx.fillRect(0, 0, sheetW, sheetH);
+    if (!transparentImg) return;
+
+    const queue = new Array();
+    const counts = new Array(
+      { key: "4x6", qty: parseInt(qty4x6Input.value, 10) || 0 },
+      { key: "3x4", qty: parseInt(qty3x4Input.value, 10) || 0 },
+      { key: "2x3", qty: parseInt(qty2x3Input.value, 10) || 0 }
+    );
+    counts.forEach(item => {
+      if (item.qty > 0) {
+        const c = createSizedPhotoCanvas(item.key);
+        for (let i = 0; i < item.qty; i++) queue.push(c);
+      }
+    });
+
+    const margin = Math.round(0.35 * DPI_PER_CM);
+    const gap = Math.round(0.25 * DPI_PER_CM);
+    let curX = margin, curY = margin, rowMaxH = 0, placedCount = 0;
+
+    for (const p of queue) {
+      if (curX + p.width > sheetW - margin) { curX = margin; curY += rowMaxH + gap; rowMaxH = 0; }
+      if (curY + p.height > sheetH - margin) break;
+      sheetCtx.drawImage(p, curX, curY, p.width, p.height);
+      sheetCtx.strokeStyle = "#cccccc"; sheetCtx.lineWidth = 1;
+      sheetCtx.strokeRect(curX, curY, p.width, p.height);
+      curX += p.width + gap;
+      if (p.height > rowMaxH) rowMaxH = p.height;
+      placedCount++;
+    }
+
+    fitStatus.style.color = placedCount < queue.length ? "#dc2626" : "#198754";
+    fitStatus.textContent = placedCount < queue.length
+      ? `Peringatan: Hanya muat ${placedCount} dari ${queue.length} foto di kertas ${paperSizeSelect.value}.`
+      : `Pas! Total ${placedCount} foto tersusun rapi dalam 1 lembar ${paperSizeSelect.value}.`;
+  }
+
+  renderAll();
+
+  printDirectBtn.addEventListener("click", () => {
+    dynamicPageStyle.textContent = `@page { size: ${PAPER_SPECS[paperSizeSelect.value].cssSize}; margin: 0; }`;
+    printImage.src = sheetCanvas.toDataURL("image/png");
+    printImage.onload = () => window.print();
+  });
+
+  downloadSingleBtn.addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.download = `pas-foto-${photoSizeSelect.value}.jpg`;
+    link.href = createSizedPhotoCanvas(photoSizeSelect.value).toDataURL("image/jpeg", 0.96);
+    link.click();
+  });
+
+  downloadSheetBtn.addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.download = `cetak-${paperSizeSelect.value}-multi-ukuran.jpg`;
+    link.href = sheetCanvas.toDataURL("image/jpeg", 0.96);
+    link.click();
+  });
+</script>
+</body>
+</html>
